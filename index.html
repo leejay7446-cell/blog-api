@@ -1,0 +1,27 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>블로그 글 생성기</title><style>
+body{font-family:sans-serif;max-width:680px;margin:auto;padding:16px;line-height:1.5}
+input,textarea{width:100%;box-sizing:border-box;padding:10px;margin:4px 0;font-size:16px}
+button{padding:10px 14px;margin:4px 0;font-size:15px}
+.card{border:1px solid #ccc;border-radius:8px;padding:12px;margin:8px 0}
+pre{white-space:pre-wrap;background:#f4f4f4;color:#111;padding:12px;border-radius:8px}</style></head><body>
+<h2>1. 상위노출 글 예시</h2><div id="ex"></div>
+<h2>2. 주제·핵심 메모</h2>
+<input id="topic" placeholder="주제 (예: 제주 루어낚시 장비 추천)">
+<textarea id="memo" rows="5" placeholder="핵심 메모"></textarea>
+<button id="go">스타일 추천받기</button>
+<h2>3. 스타일 선택</h2><div id="rec"></div>
+<h2>4. 생성 결과</h2><p id="msg"></p><pre id="out"></pre><button id="copy">복사</button>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text||"";if(cls)e.className=cls;return e};
+async function api(url,body){const r=await fetch(url,body&&{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+async function loadEx(q){const d=await api("/api/examples?q="+encodeURIComponent(q||""));$("ex").replaceChildren(el("small",d.source=="naver"?"네이버 검색 API 정확도순 결과":"구성 참고용 창작 예시"),...d.items.map(i=>{const c=el("div","","card");c.append(el("b",i.title),el("div",i.description));if(i.link&&i.link.startsWith("https://")){const a=el("a","원문 보기");a.href=i.link;a.target="_blank";a.rel="noopener";c.append(a)}return c}))}
+const fail=e=>$("msg").textContent=e.message;
+$("go").onclick=async()=>{const input={topic:$("topic").value,memo:$("memo").value};$("msg").textContent="";try{
+const d=await api("/api/recommend",input);
+$("rec").replaceChildren(...d.recommendations.map(s=>{const c=el("div","","card");const b=el("button","이 스타일로 생성");b.onclick=async()=>{b.disabled=true;$("msg").textContent="생성 중...";$("out").textContent="";try{const r=await api("/api/generate",{...input,style_id:s.id});$("out").textContent=r.content;$("msg").textContent=r.mode=="ai"?(r.truncated?"길이 제한으로 뒷부분이 잘렸습니다.":"AI 초안입니다. 사실을 확인하세요."):"API 키가 없어 뼈대만 만들었습니다."}catch(e){fail(e)}b.disabled=false};c.append(el("b",s.name),el("div",s.title),el("small",s.reason+" · "+s.outline.join(" → ")),el("br"),b);return c}));
+loadEx(input.topic).catch(fail)}catch(e){fail(e)}};
+$("copy").onclick=()=>navigator.clipboard.writeText($("out").textContent);
+loadEx().catch(fail);
+</script></body></html>
